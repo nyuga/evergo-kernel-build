@@ -3,6 +3,9 @@ name: Build Kernel
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -10,192 +13,25 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Install dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
-            bc bison flex libssl-dev libelf-dev \
-            cpio zip unzip
+            build-essential bc bison flex libssl-dev libelf-dev \
+            libtinfo5 libncurses5 curl cpio python-is-python3
 
-      - name: Clone kernel source
-        run: |
-          git clone --depth=1 -b evergo-r-oss \
-            https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git kernel
-          echo "KERNEL_DIR=$(pwd)/kernel" >> $GITHUB_ENV
+      - name: Build evergo kernel
+        run: bash build-local.sh
 
-      - name: Integrate KernelSU v0.9.5
-        working-directory: kernel
-        run: |
-          # KernelSU v0.9.5 is the last version supporting non-GKI (4.14+)
-          curl -LSs "https://raw.githubusercontent.com/tiann/KernelSU/v0.9.5/kernel/setup.sh" | bash -s v0.9.5
-
-          # Verify KernelSU source exists
-          if [ ! -d "drivers/kernelsu" ]; then
-            echo "ERROR: KernelSU source not found!"
-            exit 1
-          fi
-          echo "KernelSU integrated successfully"
-
-      - name: Apply Droidspaces + KernelSU config
-        working-directory: kernel
-        run: |
-          cat >> arch/arm64/configs/evergo_defconfig << 'FRAGMENT'
-
-          # ===== KernelSU =====
-          CONFIG_KPROBES=y
-          CONFIG_HAVE_KPROBES=y
-          CONFIG_KPROBE_EVENTS=y
-          CONFIG_KSU=y
-
-          # ===== Droidspaces: Core namespaces =====
-          CONFIG_NAMESPACES=y
-          CONFIG_UTS_NS=y
-          CONFIG_IPC_NS=y
-          CONFIG_PID_NS=y
-          CONFIG_NET_NS=y
-          CONFIG_USER_NS=y
-
-          # ===== Droidspaces: Cgroups =====
-          CONFIG_CGROUPS=y
-          CONFIG_CGROUP_DEVICE=y
-          CONFIG_CGROUP_PIDS=y
-          CONFIG_MEMCG=y
-          CONFIG_MEMCG_SWAP=y
-          CONFIG_CGROUP_SCHED=y
-          CONFIG_FAIR_GROUP_SCHED=y
-          CONFIG_CGROUP_FREEZER=y
-          CONFIG_CGROUP_NET_PRIO=y
-
-          # ===== Droidspaces: Seccomp =====
-          CONFIG_SECCOMP=y
-          CONFIG_SECCOMP_FILTER=y
-
-          # ===== Droidspaces: IPC =====
-          CONFIG_SYSVIPC=y
-          CONFIG_POSIX_MQUEUE=y
-
-          # ===== Droidspaces: Device filesystem =====
-          CONFIG_DEVTMPFS=y
-          CONFIG_DEVTMPFS_MOUNT=y
-
-          # ===== Droidspaces: OverlayFS (volatile mode) =====
-          CONFIG_OVERLAY_FS=y
-
-          # ===== Droidspaces: tmpfs ACL/xattr =====
-          CONFIG_TMPFS_POSIX_ACL=y
-          CONFIG_TMPFS_XATTR=y
-
-          # ===== Droidspaces: Firmware loading =====
-          CONFIG_FW_LOADER=y
-          CONFIG_FW_LOADER_USER_HELPER=y
-          CONFIG_FW_LOADER_COMPRESS=y
-
-          # ===== Droidspaces: Network isolation (NAT mode) =====
-          CONFIG_VETH=y
-          CONFIG_BRIDGE=y
-          CONFIG_NETFILTER=y
-          CONFIG_BRIDGE_NETFILTER=y
-          CONFIG_NETFILTER_ADVANCED=y
-          CONFIG_NF_CONNTRACK=y
-          CONFIG_IP_NF_IPTABLES=y
-          CONFIG_IP_NF_FILTER=y
-          CONFIG_NF_NAT=y
-          CONFIG_NF_TABLES=y
-          CONFIG_IP_NF_TARGET_MASQUERADE=y
-          CONFIG_NETFILTER_XT_TARGET_MASQUERADE=y
-          CONFIG_NETFILTER_XT_TARGET_TCPMSS=y
-          CONFIG_NETFILTER_XT_MATCH_ADDRTYPE=y
-          CONFIG_NF_CONNTRACK_NETLINK=y
-          CONFIG_NF_NAT_REDIRECT=y
-          CONFIG_IP_ADVANCED_ROUTER=y
-          CONFIG_IP_MULTIPLE_TABLES=y
-
-          # ===== Droidspaces: Legacy compat =====
-          CONFIG_NF_CONNTRACK_IPV4=y
-          CONFIG_NF_NAT_IPV4=y
-          CONFIG_IP_NF_NAT=y
-
-          # ===== Droidspaces: Fix docker procfs =====
-          # USER_NS already enabled above
-
-          # ===== Droidspaces: Loop device =====
-          CONFIG_BLK_DEV_LOOP=y
-
-          # ===== Droidspaces: ext4 =====
-          CONFIG_EXT4_FS=y
-
-          # ===== Droidspaces: Networking base =====
-          CONFIG_INET=y
-          CONFIG_PACKET=y
-          CONFIG_UNIX=y
-          FRAGMENT
-
-          echo "Config fragment applied"
-
-      - name: Build kernel
-        working-directory: kernel
-        run: |
-          export ARCH=arm64
-          export SUBARCH=arm64
-          export CROSS_COMPILE=aarch64-linux-gnu-
-          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-
-          # Generate .config
-          make evergo_defconfig
-
-          # Verify key configs
-          echo "=== Checking key configs ==="
-          grep -E "CONFIG_KSU|CONFIG_KPROBES|CONFIG_NAMESPACES|CONFIG_PID_NS|CONFIG_NET_NS|CONFIG_CGROUPS|CONFIG_SECCOMP|CONFIG_OVERLAY_FS|CONFIG_VETH|CONFIG_DEVTMPFS|CONFIG_USER_NS|CONFIG_SYSVIPC|CONFIG_POSIX_MQUEUE" .config || true
-
-          # Build
-          make -j$(nproc) Image.gz-dtb 2>&1 | tail -20
-
-      - name: Check build output
-        working-directory: kernel
-        run: |
-          if [ -f arch/arm64/boot/Image.gz-dtb ]; then
-            echo "Build SUCCESS!"
-            ls -lh arch/arm64/boot/Image.gz-dtb
-          else
-            echo "Build FAILED - Image.gz-dtb not found"
-            echo "Checking for alternative outputs..."
-            find arch/arm64/boot -type f -name "Image*" 2>/dev/null
-            exit 1
-          fi
-
-      - name: Package with AnyKernel3
-        run: |
-          # Clone AnyKernel3
-          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git
-
-          # Copy kernel image
-          cp kernel/arch/arm64/boot/Image.gz-dtb AnyKernel3/
-
-          # Configure AnyKernel3
-          cd AnyKernel3
-          sed -i 's/do\.device\.name1=.*/do.device.name1=evergo/' anykernel.sh
-          sed -i 's/do\.device\.name2=.*/do.device.name2=Redmi Note 11 5G/' anykernel.sh
-          sed -i 's/kernel\.string=.*/kernel.string=EverGo-KSU-Droidspaces/' anykernel.sh
-
-          # Create zip
-          zip -r9 ../EverGo-Kernel-KSU-Droidspaces.zip . -x '.git*' 'README.md' 'LICENSE.md'
-          cd ..
-          ls -lh EverGo-Kernel-KSU-Droidspaces.zip
-
-      - name: Download ReSukiSU APK
-        run: |
-          wget -q "https://github.com/ReSukiSU/ReSukiSU/releases/download/v4.2.0-rc1/ReSukiSU_v4.2.0-rc1_35061-arm64-v8a-release.apk" \
-            -O ReSukiSU-v4.2.0-rc1-arm64.apk
-          ls -lh ReSukiSU-v4.2.0-rc1-arm64.apk
-
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+      - name: Upload build files (not flashable)
+        uses: actions/upload-artifact@v6
         with:
           name: evergo-kernel-kernelsu-droidspaces
-          path: |
-            EverGo-Kernel-KSU-Droidspaces.zip
-            ReSukiSU-v4.2.0-rc1-arm64.apk
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
           retention-days: 30

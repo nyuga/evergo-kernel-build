@@ -1,5 +1,6 @@
 kernel/
 AnyKernel3/
+/dist/
 *.zip
 *.img
 *.apk
