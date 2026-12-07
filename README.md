@@ -1,5 +1,7 @@
 # Redmi Note 11 5G（evergo）内核构建
 
+**目标设备是 Redmi Note 11 5G，代号 `evergo`。不适用于 Redmi Note 11 4G。**
+
 以 Xiaomi 的 `evergo-r-oss`（Android R 源码，Linux 4.14.186）为基线，集成非 GKI 的 KernelSU v0.9.5（kprobe 模式），并合入 [Droidspaces-OSS v6.5.0](https://github.com/ravindu644/Droidspaces-OSS/tree/v6.5.0) 所需的内核配置。Droidspaces 运行时需单独安装，当前未验证真机兼容性。
 
 ## 在 GitHub Actions 构建
