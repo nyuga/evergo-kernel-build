@@ -62,6 +62,8 @@ add_kbuild_include drivers/clk/mediatek clkdbg-mt6833.o
 add_kbuild_include drivers/cpuidle cpuidle-mediatek.o
 add_kbuild_include drivers/gpu/drm/mediatek mtk_drm_mmp.o
 add_kbuild_include drivers/gpu/drm/mediatek mtk_layering_rule_base.o
+# The platform's mach/mt_iommu.h re-includes a private IOMMU driver header.
+add_kbuild_include drivers/iommu mtk_iommu_v2.o
 add_kbuild_include drivers/misc/mediatek/cache-auditor cache_ctrl.o
 add_kbuild_include drivers/misc/mediatek/perf perf_tracker.o
 
