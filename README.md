@@ -30,4 +30,6 @@ Actions 不下载或打包管理器 APK。如需使用，可从 [KernelSU v0.9.5
 
 如果要在真机使用，先确认设备代号为 `evergo`，备份当前 ROM 对应的原厂 `boot.img` 和重要数据，并准备好恢复路径。制作启动镜像时，应根据该 ROM 原始镜像的内核压缩、DTB 位置、boot header 和 AVB 布局决定如何重打包；A/B 设备也要确认目标槽位。仅凭本仓库的源码分支无法判断其他 ROM 版本是否兼容，也不能保证厂商模块可以加载。
 
+即使手机当前运行 Android 13，且 `uname -r` 显示 `4.14.186`，也不能据此认定 Android R 基线的内核、DTB 或 DTBO 与当前 ROM 兼容。上述校验只确认文件与构建输入一致。刷机前先以当前 ROM 同一版本的 `boot.img` 和设备树布局为准，并检查厂商模块是否匹配；不要直接用本仓库编出的 DTB 替换 ROM 的设备树。
+
 首次启动后，再用手动安装的 KernelSU 管理器确认内核接入正常，并用 Droidspaces 的 **Settings → Requirements → Check Requirements** 检查容器功能。当前只合并配置，未合入 Droidspaces 文档的非 GKI 补丁，不能据此保证 NAT 或 cgroup 功能正常。Linux 4.14 和 KernelSU 0.9.5 都较旧，建议只在能恢复的设备上测试。

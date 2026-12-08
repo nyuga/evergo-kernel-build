@@ -56,6 +56,7 @@ fix_sibling_include() {
 echo '=== Fix vendor driver local includes ==='
 fix_sibling_include drivers/clk/mediatek/clkdbg-mt6833.c clk-mux.h
 fix_sibling_include drivers/cpuidle/cpuidle-mediatek.c dt_idle_states.h
+fix_sibling_include drivers/gpu/drm/mediatek/mtk_drm_mmp.c mtk_drm_drv.h
 
 # The MT6833 build selects v3, whose Kbuild flags omit its own directory.
 dvfsrc=drivers/devfreq/helio-dvfsrc-v3
