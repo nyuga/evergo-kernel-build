@@ -24,6 +24,8 @@ Actions 不下载或打包管理器 APK。如需使用，可从 [KernelSU v0.9.5
 
 小米的 `evergo-r-oss` 有 `evergo.dws`，但未提交 DrvGen 生成的 `evergo/cust.dtsi`。Actions 从[同机型 Android R 社区源码的固定提交](https://github.com/Xiaomi-MT6833/kernel_xiaomi_evergo/commit/99e7c12027f4bf642ee73d6b8f26139ded1ad7e6)获取该生成文件，校验 `.dws` 和 `.dtsi` 的 SHA-256 后先构建设备树，再构建内核。这不是小米官方发布的 `.dtsi`，尚未验证真机启动。
 
+手动运行时默认勾选 **Continue independent compile targets after errors**。内核仍串行编译；遇到错误会继续检查不依赖失败目标的部分，最后仍标记失败，不上传内核产物。日志末尾的 **Missing include summary** 会列出找不到的头文件和源码中的候选路径，可一次核对并修正多个 Kbuild 目标。它不会自动添加路径；取消勾选可恢复遇错即停。
+
 ## 刷机前必读
 
 **Actions 下载的 ZIP 不是刷机包，`Image.gz-dtb` 也不是 `boot.img`。不要将它改名后用 `fastboot flash boot`，也不要刷旧版工作流生成的 AnyKernel3 ZIP。** 旧 ZIP 使用的是 AnyKernel3 的示例设备分区配置，现已移除。新工作流不生成可直接刷入的镜像。

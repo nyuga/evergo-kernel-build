@@ -2,6 +2,11 @@ name: Build Kernel
 
 on:
   workflow_dispatch:
+    inputs:
+      keep_going:
+        description: Continue independent compile targets after errors
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -25,6 +30,8 @@ jobs:
             libtinfo5 libncurses5 curl cpio python-is-python3
 
       - name: Build evergo kernel
+        env:
+          KEEP_GOING: ${{ inputs.keep_going }}
         run: bash build-local.sh
 
       - name: Upload build files (not flashable)

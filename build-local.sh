@@ -132,18 +132,37 @@ done < "$fragment"
 (( missing == 0 ))
 grep -Fx 'CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE_NAMES="mediatek/evergo"' .config
 
+run_logged_build() {
+    local rc
+    # tee reads the full stream; pipefail preserves a failed make exit status.
+    if "${kmake[@]}" "$@" 2>&1 | tee "$work/compile.log"; then
+        return 0
+    else
+        rc=$?
+        echo '=== Missing include summary ==='
+        python3 "$root/scripts/summarize-missing-includes.py" "$work/compile.log" ||
+            echo 'Unable to summarize build log' >&2
+        return "$rc"
+    fi
+}
+
 # Check the device tree before the longer kernel build. Image.gz-dtb will reuse it.
 boot=arch/arm64/boot
 dtb="$boot/dts/mediatek/evergo.dtb"
 echo '=== Build evergo device tree first ==='
-"${kmake[@]}" dtbs
+run_logged_build dtbs
 if [[ ! -s "$dtb" ]]; then
     echo "Missing or empty evergo DTB: $dtb" >&2
     exit 1
 fi
 
 echo '=== Build kernel and DTB (one job) ==='
-"${kmake[@]}" Image.gz-dtb
+if [[ ${KEEP_GOING:-false} == true ]]; then
+    echo 'Collecting errors from independent build targets (make --keep-going)'
+    run_logged_build --keep-going Image.gz-dtb
+else
+    run_logged_build Image.gz-dtb
+fi
 test -s "$boot/Image.gz"
 test -s "$boot/Image.gz-dtb"
 
