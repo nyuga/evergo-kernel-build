@@ -3,6 +3,7 @@
 set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+printf 'Build script repository commit: %s\n' "$(git -C "$root" rev-parse HEAD)"
 out="$root/dist"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
@@ -73,6 +74,12 @@ export LD_LIBRARY_PATH="$work/clang/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 clang --version
 aarch64-linux-androidkernel-as --version
 
+echo '=== Begin Clang broken-pipe diagnostic (not a build step) ==='
+grep SigIgn /proc/$$/status
+# Deliberately close the reader early; a broken pipe here is diagnostic only.
+clang --help | head -n 1 || true
+echo '=== End Clang broken-pipe diagnostic ==='
+
 # Restrict LLD's internal workers as well as Make's job count.
 lld=(ld.lld --thinlto-jobs=1)
 lld_help=$(ld.lld --help)
@@ -107,6 +114,14 @@ while IFS= read -r setting; do
 done < "$fragment"
 (( missing == 0 ))
 grep -Fx 'CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE_NAMES="mediatek/evergo"' .config
+
+echo '=== Verify cpuidle include immediately before build ==='
+cpuidle_source=drivers/cpuidle/cpuidle-mediatek.c
+if ! grep -nFx '#include "dt_idle_states.h"' "$cpuidle_source" ||
+    grep -nFx '#include <dt_idle_states.h>' "$cpuidle_source"; then
+    echo "Expected patched include in $cpuidle_source; refusing to compile" >&2
+    exit 1
+fi
 
 echo '=== Build kernel and DTB (one job) ==='
 "${kmake[@]}" Image.gz-dtb
