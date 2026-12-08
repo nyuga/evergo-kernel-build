@@ -42,52 +42,33 @@ mkdir -p -- "${dtsi%/*}"
 fetch 'https://raw.githubusercontent.com/Xiaomi-MT6833/kernel_xiaomi_evergo/99e7c12027f4bf642ee73d6b8f26139ded1ad7e6/arch/arm64/boot/dts/mediatek/evergo/cust.dtsi' "$dtsi"
 printf '%s  %s\n' 7c27f124393a750fac05d1ff3d94b5e15a59b35002ee4792e6fa5fbb66810f86 "$dtsi" | sha256sum -c -
 
-# Vendor drivers use angle brackets for headers in their own directories.
-fix_sibling_include() {
-    local source=$1 header=$2
-    local pattern=${header//./\\.}
-    echo "Fixing local header include: $source ($header)"
-    test -f "${source%/*}/$header"
-    grep -Fxq "#include <$header>" "$source"
-    sed -i "s/^#include <$pattern>\$/#include \"$header\"/" "$source"
-    grep -Fx "#include \"$header\"" "$source"
+# Give vendor drivers and trace generators access to their local headers
+# without rewriting Xiaomi's C sources or changing global search paths.
+add_kbuild_include() {
+    local dir=$1 object=${2:-} flags=ccflags-y
+    local makefile="$dir/Makefile"
+    if [[ -n "$object" ]]; then
+        grep -Fq "$object" "$makefile"
+        flags="CFLAGS_$object"
+    else
+        test -f "$makefile"
+    fi
+    printf 'Adding local header path: %s (%s)\n' "$dir" "$flags"
+    printf '\n%s += -I$(srctree)/$(src)\n' "$flags" >> "$makefile"
 }
 
-echo '=== Fix vendor driver local includes ==='
-fix_sibling_include drivers/clk/mediatek/clkdbg-mt6833.c clk-mux.h
-fix_sibling_include drivers/cpuidle/cpuidle-mediatek.c dt_idle_states.h
-fix_sibling_include drivers/gpu/drm/mediatek/mtk_drm_mmp.c mtk_drm_drv.h
+echo '=== Add Kbuild local header paths ==='
+add_kbuild_include drivers/clk/mediatek clkdbg-mt6833.o
+add_kbuild_include drivers/cpuidle cpuidle-mediatek.o
+add_kbuild_include drivers/gpu/drm/mediatek mtk_drm_mmp.o
+add_kbuild_include drivers/gpu/drm/mediatek mtk_layering_rule_base.o
+add_kbuild_include drivers/misc/mediatek/cache-auditor cache_ctrl.o
+add_kbuild_include drivers/misc/mediatek/perf perf_tracker.o
 
-# The MT6833 build selects v3, whose Kbuild flags omit its own directory.
-dvfsrc=drivers/devfreq/helio-dvfsrc-v3
-for source in helio-dvfsrc-qos.c helio-dvfsrc-ip-v2.h helio-dvfsrc-opp-mt6833.c \
-    helio-dvfsrc-opp.c helio-dvfsrc-sysfs.c; do
-    fix_sibling_include "$dvfsrc/$source" helio-dvfsrc-qos.h
-done
-fix_sibling_include "$dvfsrc/helio-dvfsrc-ip-v2.c" helio-dvfsrc-ip-v2.h
-fix_sibling_include "$dvfsrc/helio-dvfsrc-ip-v2.h" mtk_dvfsrc_reg_v2.h
-fix_sibling_include "$dvfsrc/helio-dvfsrc-ip-v2.h" mtk_dvfsrc_smc_reg.h
-fix_sibling_include "$dvfsrc/helio-dvfsrc-mt6833.c" helio-dvfsrc-mt6833.h
-fix_sibling_include "$dvfsrc/helio-dvfsrc-opp-mt6833.c" helio-dvfsrc-mt6833.h
-
-# MACH_MT6833 also selects the MediaTek low-power module.
-lpm=drivers/misc/mediatek/lpm/modules
-for source in mt6833_dbg.c mt6833_dbg_lpm_fs.c mt6833_dbg_lpm_rc_fs.c mt6833_dbg_spm_fs.c; do
-    fix_sibling_include "$lpm/debug/mt6833/$source" mt6833_dbg_fs_common.h
-done
-fix_sibling_include "$lpm/debug/mt6833/mt6833_dbg.c" mt6833_power_gs_compare.h
-fix_sibling_include "$lpm/platform/mt6833/mt6833.h" mt6833_common.h
-
-# define_trace.h re-includes these headers; their Kbuild files lack the source path.
-add_trace_include() {
-    local dir=$1 object=$2
-    echo "Adding local trace include path for $dir/$object"
-    grep -Fq "$object" "$dir/Makefile"
-    printf '\nCFLAGS_%s += -I$(srctree)/$(src)\n' "$object" >> "$dir/Makefile"
-}
-add_trace_include drivers/gpu/drm/mediatek mtk_layering_rule_base.o
-add_trace_include drivers/misc/mediatek/cache-auditor cache_ctrl.o
-add_trace_include drivers/misc/mediatek/perf perf_tracker.o
+# Several objects in each of these MediaTek directories use sibling headers.
+add_kbuild_include drivers/devfreq/helio-dvfsrc-v3
+add_kbuild_include drivers/misc/mediatek/lpm/modules/debug/mt6833
+add_kbuild_include drivers/misc/mediatek/lpm/modules/platform/mt6833
 
 # KernelSU computes its version with git rev-list; keep history, not a shallow clone.
 git clone --branch v0.9.5 --single-branch --filter=blob:none https://github.com/tiann/KernelSU.git KernelSU
@@ -148,14 +129,6 @@ while IFS= read -r setting; do
 done < "$fragment"
 (( missing == 0 ))
 grep -Fx 'CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE_NAMES="mediatek/evergo"' .config
-
-echo '=== Verify cpuidle include immediately before build ==='
-cpuidle_source=drivers/cpuidle/cpuidle-mediatek.c
-if ! grep -nFx '#include "dt_idle_states.h"' "$cpuidle_source" ||
-    grep -nFx '#include <dt_idle_states.h>' "$cpuidle_source"; then
-    echo "Expected patched include in $cpuidle_source; refusing to compile" >&2
-    exit 1
-fi
 
 # Check the device tree before the longer kernel build. Image.gz-dtb will reuse it.
 boot=arch/arm64/boot
