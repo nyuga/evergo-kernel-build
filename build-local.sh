@@ -67,6 +67,10 @@ done
 fix_sibling_include "$lpm/debug/mt6833/mt6833_dbg.c" mt6833_power_gs_compare.h
 fix_sibling_include "$lpm/platform/mt6833/mt6833.h" mt6833_common.h
 
+# Trace headers are re-included by include/trace/*.h, not by the driver source.
+echo '=== Fix MediaTek trace re-includes ==='
+python3 "$root/scripts/fix-mediatek-trace-includes.py"
+
 # KernelSU computes its version with git rev-list; keep history, not a shallow clone.
 git clone --branch v0.9.5 --single-branch --filter=blob:none https://github.com/tiann/KernelSU.git KernelSU
 if [[ $(git -C KernelSU rev-parse HEAD) != "$ksu_commit" ]]; then
