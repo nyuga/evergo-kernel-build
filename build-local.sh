@@ -31,13 +31,28 @@ cd "$work/kernel"
 git fetch --depth=1 https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git "$kernel_commit"
 git checkout -q --detach FETCH_HEAD
 
-# Xiaomi's MT6833 clock driver includes a sibling header with angle brackets.
-# Apply the source fix on every clean checkout, before building.
-echo '=== Fix MT6833 clock driver include ==='
-test -f drivers/clk/mediatek/clk-mux.h
-grep -Fx '#include <clk-mux.h>' drivers/clk/mediatek/clkdbg-mt6833.c
-sed -i 's/^#include <clk-mux\.h>$/#include "clk-mux.h"/' drivers/clk/mediatek/clkdbg-mt6833.c
-grep -Fx '#include "clk-mux.h"' drivers/clk/mediatek/clkdbg-mt6833.c
+# Vendor drivers use angle brackets for headers in their own directories.
+fix_sibling_include() {
+    local source=$1 header=$2
+    local pattern=${header//./\\.}
+    echo "Fixing local header include: $source ($header)"
+    test -f "${source%/*}/$header"
+    grep -Fxq "#include <$header>" "$source"
+    sed -i "s/^#include <$pattern>\$/#include \"$header\"/" "$source"
+    grep -Fx "#include \"$header\"" "$source"
+}
+
+echo '=== Fix vendor driver local includes ==='
+fix_sibling_include drivers/clk/mediatek/clkdbg-mt6833.c clk-mux.h
+fix_sibling_include drivers/cpuidle/cpuidle-mediatek.c dt_idle_states.h
+
+# MACH_MT6833 also selects the MediaTek low-power module.
+lpm=drivers/misc/mediatek/lpm/modules
+for source in mt6833_dbg.c mt6833_dbg_lpm_fs.c mt6833_dbg_lpm_rc_fs.c mt6833_dbg_spm_fs.c; do
+    fix_sibling_include "$lpm/debug/mt6833/$source" mt6833_dbg_fs_common.h
+done
+fix_sibling_include "$lpm/debug/mt6833/mt6833_dbg.c" mt6833_power_gs_compare.h
+fix_sibling_include "$lpm/platform/mt6833/mt6833.h" mt6833_common.h
 
 # KernelSU computes its version with git rev-list; keep history, not a shallow clone.
 git clone --branch v0.9.5 --single-branch --filter=blob:none https://github.com/tiann/KernelSU.git KernelSU
@@ -58,7 +73,16 @@ export LD_LIBRARY_PATH="$work/clang/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 clang --version
 aarch64-linux-androidkernel-as --version
 
-kmake=(make ARCH=arm64 CC=clang LD=ld.lld NM=llvm-nm OBJCOPY=llvm-objcopy
+# Restrict LLD's internal workers as well as Make's job count.
+lld=(ld.lld --thinlto-jobs=1)
+lld_help=$(ld.lld --help)
+case "$lld_help" in
+    *--threads=*) lld+=(--threads=1) ;;
+    *--no-threads*) lld+=(--no-threads) ;;
+    *) echo 'Cannot limit LLD to one thread with this toolchain' >&2; exit 1 ;;
+esac
+"${lld[@]}" --version
+kmake=(make -j1 ARCH=arm64 CC=clang "LD=${lld[*]}" NM=llvm-nm OBJCOPY=llvm-objcopy
     CROSS_COMPILE=aarch64-linux-androidkernel- CLANG_TRIPLE=aarch64-linux-gnu-)
 
 echo '=== Generate and verify kernel configuration ==='
@@ -84,8 +108,8 @@ done < "$fragment"
 (( missing == 0 ))
 grep -Fx 'CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE_NAMES="mediatek/evergo"' .config
 
-echo '=== Build kernel and DTB ==='
-"${kmake[@]}" -j"${JOBS:-$(nproc)}" Image.gz-dtb
+echo '=== Build kernel and DTB (one job) ==='
+"${kmake[@]}" Image.gz-dtb
 boot=arch/arm64/boot
 dtb="$boot/dts/mediatek/evergo.dtb"
 test -s "$boot/Image.gz"

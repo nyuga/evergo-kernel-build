@@ -19,7 +19,7 @@
 | `KernelSU_v0.9.5_11872-release.apk` | 与内核端同版本的官方 KernelSU 管理器 |
 | `SHA256SUMS` | 解压后可用 `sha256sum -c SHA256SUMS` 核对文件 |
 
-`actions/checkout@v5` 和 `actions/upload-artifact@v6` 直接使用 Node.js 24。构建入口为 `build-local.sh`，由 Actions 自动调用，无需在本地执行。脚本参照 Xiaomi 的 `build.config.mtk.aarch64` 选用 Android Clang r383902 和 AOSP 交叉工具链，并校验配置片段的设置确实进入最终 `.config`。
+`actions/checkout@v5` 和 `actions/upload-artifact@v6` 直接使用 Node.js 24。构建入口为 `build-local.sh`，由 Actions 自动调用，无需在本地执行。脚本参照 Xiaomi 的 `build.config.mtk.aarch64` 选用 Android Clang r383902 和 AOSP 交叉工具链，并校验配置片段的设置确实进入最终 `.config`。内核构建使用 `make -j1`，链接器和 ThinLTO 也限制为单线程；因此构建会比并行模式慢。
 
 ## 刷机前必读
 
