@@ -72,6 +72,43 @@ add_kbuild_include drivers/devfreq/helio-dvfsrc-v3
 add_kbuild_include drivers/misc/mediatek/lpm/modules/debug/mt6833
 add_kbuild_include drivers/misc/mediatek/lpm/modules/platform/mt6833
 
+# Keep these paths scoped to the Kbuild directories that own the failing objects.
+# Some Makefiles build objects in subdirectories without recursing into them
+# (e.g. ComboA, UFS and eara_thermal), so use the owning Makefile, not the .o path.
+add_kbuild_include drivers/pinctrl/mediatek pinctrl-mtk-common-v2_debug.o
+add_kbuild_include drivers/misc/mediatek/base/power/slbc
+add_kbuild_include drivers/misc/mediatek/cameraisp/src/mt6853
+add_kbuild_include drivers/misc/mediatek/mmdvfs
+add_kbuild_include drivers/misc/mediatek/twam spmtwam.o
+add_kbuild_include drivers/misc/mediatek/tee_sanity tee_sanity.o
+add_kbuild_include drivers/mmc/host/mediatek/ComboA
+add_kbuild_include drivers/misc/mediatek/debug_latch/cache_parity cache_parity.o
+add_kbuild_include drivers/misc/mediatek/debug_latch/plat_dbg_info plat_dbg_info.o
+add_kbuild_include drivers/misc/mediatek/ccu/src/mt6833
+add_kbuild_include drivers/misc/mediatek/dbgtop dbgtop.o
+add_kbuild_include drivers/misc/mediatek/devmpu devmpu.o
+add_kbuild_include drivers/misc/mediatek/lpm/modules/debug/common mtk_lpm_pwr_gs_common.o
+add_kbuild_include drivers/misc/mediatek/typec/tcpc
+add_kbuild_include drivers/misc/mediatek/typec/u3_switch usb_switch.o
+add_kbuild_include drivers/staging/android/ion
+add_kbuild_include drivers/misc/mediatek/mdp/mt6833 mdp.o
+add_kbuild_include drivers/misc/mediatek/eccci
+add_kbuild_include drivers/power/supply/mediatek/battery
+add_kbuild_include drivers/misc/mediatek/lpm/mtk_lpm_fs mtk_lp_kernfs.o
+add_kbuild_include drivers/misc/mediatek/lpm/platform
+add_kbuild_include drivers/misc/mediatek/base/power/ppm_v3/src/mach/mt6853
+add_kbuild_include drivers/misc/mediatek/base/power/swpm_v1/mt6833 mtk_swpm_platform.o
+add_kbuild_include drivers/misc/mediatek/timer/timesync mtk_sys_timer.o
+add_kbuild_include drivers/watchdog/mediatek/wdt/common/wdt_v2 mtk_wdt_v2.o
+add_kbuild_include drivers/misc/mediatek/smi smi_drv.o
+add_kbuild_include drivers/spmi mtk-dbg.o
+add_kbuild_include drivers/spmi mtk-pmif.o
+add_kbuild_include drivers/misc/mediatek/sspm/v2
+add_kbuild_include drivers/misc/mediatek/performance/eara_thermal thermal_budget_platform.o
+add_kbuild_include drivers/scsi/ufs
+add_kbuild_include drivers/misc/mediatek/vow/v02 vow.o
+add_kbuild_include drivers/misc/mediatek/vow/mt6853 vow_hw.o
+
 # KernelSU computes its version with git rev-list; keep history, not a shallow clone.
 git clone --branch v0.9.5 --single-branch --filter=blob:none https://github.com/tiann/KernelSU.git KernelSU
 if [[ $(git -C KernelSU rev-parse HEAD) != "$ksu_commit" ]]; then

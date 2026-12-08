@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Summarize Clang missing-include errors from a serial Kbuild log."""
 
+import posixpath
 import re
 import subprocess
 import sys
@@ -32,13 +33,18 @@ def main(log):
     # Candidates are suggestions only. Generated headers may not be tracked by Git.
     tracked = subprocess.check_output(["git", "ls-files", "-z"]).decode(errors="replace")
     by_name = defaultdict(list)
-    for path in filter(None, tracked.split("\0")):
+    tracked = set(filter(None, tracked.split("\0")))
+    for path in sorted(tracked):
         by_name[PurePosixPath(path).name].append(path)
 
     for (header, location), targets in sorted(errors.items()):
         requested = PurePosixPath(header)
         paths = by_name.get(requested.name, [])
-        if len(requested.parts) > 1:
+        if requested.parts[:1] == ("..",):
+            source = location.rsplit(":", 2)[0]
+            directories = {PurePosixPath(source).parent, *(PurePosixPath(t).parent for t in targets)}
+            paths = sorted({posixpath.normpath(str(d / requested)) for d in directories} & tracked)
+        elif len(requested.parts) > 1:
             suffix = requested.as_posix()
             paths = [path for path in paths if path == suffix or path.endswith("/" + suffix)]
         print(f"{location}: missing {header}")
