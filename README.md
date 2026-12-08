@@ -22,6 +22,8 @@ Actions 不下载或打包管理器 APK。如需使用，可从 [KernelSU v0.9.5
 
 `actions/checkout@v5` 和 `actions/upload-artifact@v6` 直接使用 Node.js 24。构建入口为 `build-local.sh`，由 Actions 自动调用，无需在本地执行。脚本参照 Xiaomi 的 `build.config.mtk.aarch64` 选用 Android Clang r383902 和 AOSP 交叉工具链，并校验配置片段的设置确实进入最终 `.config`。内核构建使用 `make -j1`，链接器和 ThinLTO 也限制为单线程；因此构建会比并行模式慢。
 
+小米的 `evergo-r-oss` 有 `evergo.dws`，但未提交 DrvGen 生成的 `evergo/cust.dtsi`。Actions 从[同机型 Android R 社区源码的固定提交](https://github.com/Xiaomi-MT6833/kernel_xiaomi_evergo/commit/99e7c12027f4bf642ee73d6b8f26139ded1ad7e6)获取该生成文件，校验 `.dws` 和 `.dtsi` 的 SHA-256 后先构建设备树，再构建内核。这不是小米官方发布的 `.dtsi`，尚未验证真机启动。
+
 ## 刷机前必读
 
 **Actions 下载的 ZIP 不是刷机包，`Image.gz-dtb` 也不是 `boot.img`。不要将它改名后用 `fastboot flash boot`，也不要刷旧版工作流生成的 AnyKernel3 ZIP。** 旧 ZIP 使用的是 AnyKernel3 的示例设备分区配置，现已移除。新工作流不生成可直接刷入的镜像。

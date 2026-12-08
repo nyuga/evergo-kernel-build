@@ -32,6 +32,16 @@ cd "$work/kernel"
 git fetch --depth=1 https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git "$kernel_commit"
 git checkout -q --detach FETCH_HEAD
 
+# Xiaomi ships evergo.dws but not the generated cust.dtsi. Use the checked-in
+# DrvGen output for the same evergo.dws from the community Android R tree.
+echo '=== Restore generated evergo board dtsi ==='
+dws=drivers/misc/mediatek/dws/mt6853/evergo.dws
+dtsi=arch/arm64/boot/dts/include/evergo/cust.dtsi
+printf '%s  %s\n' 9198bbb10a08a35757f945fc0b51b25219fc89301784864deca7a4384474fcb5 "$dws" | sha256sum -c -
+mkdir -p -- "${dtsi%/*}"
+fetch 'https://raw.githubusercontent.com/Xiaomi-MT6833/kernel_xiaomi_evergo/99e7c12027f4bf642ee73d6b8f26139ded1ad7e6/arch/arm64/boot/dts/mediatek/evergo/cust.dtsi' "$dtsi"
+printf '%s  %s\n' 7c27f124393a750fac05d1ff3d94b5e15a59b35002ee4792e6fa5fbb66810f86 "$dtsi" | sha256sum -c -
+
 # Vendor drivers use angle brackets for headers in their own directories.
 fix_sibling_include() {
     local source=$1 header=$2
