@@ -47,6 +47,18 @@ echo '=== Fix vendor driver local includes ==='
 fix_sibling_include drivers/clk/mediatek/clkdbg-mt6833.c clk-mux.h
 fix_sibling_include drivers/cpuidle/cpuidle-mediatek.c dt_idle_states.h
 
+# The MT6833 build selects v3, whose Kbuild flags omit its own directory.
+dvfsrc=drivers/devfreq/helio-dvfsrc-v3
+for source in helio-dvfsrc-qos.c helio-dvfsrc-ip-v2.h helio-dvfsrc-opp-mt6833.c \
+    helio-dvfsrc-opp.c helio-dvfsrc-sysfs.c; do
+    fix_sibling_include "$dvfsrc/$source" helio-dvfsrc-qos.h
+done
+fix_sibling_include "$dvfsrc/helio-dvfsrc-ip-v2.c" helio-dvfsrc-ip-v2.h
+fix_sibling_include "$dvfsrc/helio-dvfsrc-ip-v2.h" mtk_dvfsrc_reg_v2.h
+fix_sibling_include "$dvfsrc/helio-dvfsrc-ip-v2.h" mtk_dvfsrc_smc_reg.h
+fix_sibling_include "$dvfsrc/helio-dvfsrc-mt6833.c" helio-dvfsrc-mt6833.h
+fix_sibling_include "$dvfsrc/helio-dvfsrc-opp-mt6833.c" helio-dvfsrc-mt6833.h
+
 # MACH_MT6833 also selects the MediaTek low-power module.
 lpm=drivers/misc/mediatek/lpm/modules
 for source in mt6833_dbg.c mt6833_dbg_lpm_fs.c mt6833_dbg_lpm_rc_fs.c mt6833_dbg_spm_fs.c; do
@@ -131,13 +143,8 @@ test -s "$boot/Image.gz"
 test -s "$boot/Image.gz-dtb"
 test -s "$dtb"
 
-echo '=== Download matching KernelSU manager ==='
-apk=KernelSU_v0.9.5_11872-release.apk
-fetch "https://github.com/tiann/KernelSU/releases/download/v0.9.5/$apk" "$work/$apk"
-printf '%s  %s\n' 8384b08fb8c4cf1314fa87aff80839faf284d22eeff41a8319e8eaa1336f1e7b "$work/$apk" | sha256sum -c -
-
 mkdir -p -- "$out"
-install -m 0644 "$boot/Image.gz" "$boot/Image.gz-dtb" "$dtb" "$work/$apk" "$out/"
+install -m 0644 "$boot/Image.gz" "$boot/Image.gz-dtb" "$dtb" "$out/"
 install -m 0644 .config "$out/kernel.config"
-(cd "$out" && sha256sum Image.gz Image.gz-dtb evergo.dtb kernel.config "$apk" > SHA256SUMS)
+(cd "$out" && sha256sum Image.gz Image.gz-dtb evergo.dtb kernel.config > SHA256SUMS)
 printf 'Build files (not flashable): %s\n' "$out"
