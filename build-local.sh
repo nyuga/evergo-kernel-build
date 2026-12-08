@@ -67,11 +67,16 @@ done
 fix_sibling_include "$lpm/debug/mt6833/mt6833_dbg.c" mt6833_power_gs_compare.h
 fix_sibling_include "$lpm/platform/mt6833/mt6833.h" mt6833_common.h
 
-# define_trace.h re-includes the DRM trace header; add its directory only for this object.
-echo '=== Fix MediaTek DRM trace include path ==='
-drm_makefile=drivers/gpu/drm/mediatek/Makefile
-grep -Fq 'mtk_layering_rule_base.o' "$drm_makefile"
-printf '\nCFLAGS_mtk_layering_rule_base.o += -I$(srctree)/$(src)\n' >> "$drm_makefile"
+# define_trace.h re-includes these headers; their Kbuild files lack the source path.
+add_trace_include() {
+    local dir=$1 object=$2
+    echo "Adding local trace include path for $dir/$object"
+    grep -Fq "$object" "$dir/Makefile"
+    printf '\nCFLAGS_%s += -I$(srctree)/$(src)\n' "$object" >> "$dir/Makefile"
+}
+add_trace_include drivers/gpu/drm/mediatek mtk_layering_rule_base.o
+add_trace_include drivers/misc/mediatek/cache-auditor cache_ctrl.o
+add_trace_include drivers/misc/mediatek/perf perf_tracker.o
 
 # KernelSU computes its version with git rev-list; keep history, not a shallow clone.
 git clone --branch v0.9.5 --single-branch --filter=blob:none https://github.com/tiann/KernelSU.git KernelSU
@@ -141,13 +146,20 @@ if ! grep -nFx '#include "dt_idle_states.h"' "$cpuidle_source" ||
     exit 1
 fi
 
-echo '=== Build kernel and DTB (one job) ==='
-"${kmake[@]}" Image.gz-dtb
+# Check the device tree before the longer kernel build. Image.gz-dtb will reuse it.
 boot=arch/arm64/boot
 dtb="$boot/dts/mediatek/evergo.dtb"
+echo '=== Build evergo device tree first ==='
+"${kmake[@]}" dtbs
+if [[ ! -s "$dtb" ]]; then
+    echo "Missing or empty evergo DTB: $dtb" >&2
+    exit 1
+fi
+
+echo '=== Build kernel and DTB (one job) ==='
+"${kmake[@]}" Image.gz-dtb
 test -s "$boot/Image.gz"
 test -s "$boot/Image.gz-dtb"
-test -s "$dtb"
 
 mkdir -p -- "$out"
 install -m 0644 "$boot/Image.gz" "$boot/Image.gz-dtb" "$dtb" "$out/"
