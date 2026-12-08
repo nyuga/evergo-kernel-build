@@ -30,6 +30,15 @@ git init -q "$work/kernel"
 cd "$work/kernel"
 git fetch --depth=1 https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git "$kernel_commit"
 git checkout -q --detach FETCH_HEAD
+
+# Xiaomi's MT6833 clock driver includes a sibling header with angle brackets.
+# Apply the source fix on every clean checkout, before building.
+echo '=== Fix MT6833 clock driver include ==='
+test -f drivers/clk/mediatek/clk-mux.h
+grep -Fx '#include <clk-mux.h>' drivers/clk/mediatek/clkdbg-mt6833.c
+sed -i 's/^#include <clk-mux\.h>$/#include "clk-mux.h"/' drivers/clk/mediatek/clkdbg-mt6833.c
+grep -Fx '#include "clk-mux.h"' drivers/clk/mediatek/clkdbg-mt6833.c
+
 # KernelSU computes its version with git rev-list; keep history, not a shallow clone.
 git clone --branch v0.9.5 --single-branch --filter=blob:none https://github.com/tiann/KernelSU.git KernelSU
 if [[ $(git -C KernelSU rev-parse HEAD) != "$ksu_commit" ]]; then
